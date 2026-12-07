@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "math",
+  "compatibility_date": "2026-12-07",
+  "assets": {
+    "directory": "."
+  },
+  "routes": [
+    { "pattern": "math.332321.xyz", "custom_domain": true }
+  ]
+}
