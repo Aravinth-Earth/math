@@ -6,7 +6,7 @@
 
 /* Define CSS variables for colors */
 :root {
-    --color-primary: #1e90ff;
+    --color-primary: #2099ff;
     --color-secondary: #70a1ff;
     --color-dark: #2c3e50;
     --color-light: #ffffff;
@@ -55,7 +55,7 @@ body::before {
 }
 
 body.light-theme {
-    --color-primary: #1e90ff;
+    --color-primary: #2099ff;
     --color-secondary: #70a1ff;
     --color-text: var(--color-text-dark);
     --color-on-primary: #000000;
@@ -105,8 +105,8 @@ body.mg-theme-green {
 }
 
 body.mg-theme-red {
-    --color-primary: #e74c3c;
-    --color-secondary: #c0392b;
+    --color-primary: #ff604c;
+    --color-secondary: #a23024;
     --color-tertiary: #ff7675;
     --color-quaternary: #d63031;
     --color-on-primary: black;
@@ -115,8 +115,8 @@ body.mg-theme-red {
 }
 
 body.mg-theme-purple {
-    --color-primary: #9b59b6;
-    --color-secondary: #8e44ad;
+    --color-primary: #77448b;
+    --color-secondary: #7e3c99;
     --color-tertiary: #be90d4;
     --color-quaternary: #9b59b6;
     --color-on-primary: white;
@@ -161,7 +161,7 @@ body.mg-theme-teal {
 }
 
 body.mg-theme-brown {
-    --color-primary: #8d6e63;
+    --color-primary: #6b544b;
     --color-secondary: #5d4037;
     --color-tertiary: #a1887f;
     --color-quaternary: #795548;
@@ -198,7 +198,7 @@ body.mg-theme-lime {
 }
 
 body.mg-theme-indigo {
-    --color-primary: #3f51b5;
+    --color-primary: #3e50b2;
     --color-secondary: #303f9f;
     --color-tertiary: #5c6bc0;
     --color-quaternary: #3949ab;
@@ -217,7 +217,7 @@ body.mg-theme-amber {
 }
 
 body.mg-theme-deep-orange {
-    --color-primary: #ff5722;
+    --color-primary: #ff6226;
     --color-secondary: #e64a19;
     --color-tertiary: #ff7043;
     --color-quaternary: #d84315;
