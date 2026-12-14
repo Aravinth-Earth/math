@@ -88,6 +88,49 @@ const state = {
     selectedDifficulty: '',
 };
 
+// ---- Insights telemetry --------------------------------------------------
+// Explicit events only. No typed answer, name, number or free text is ever
+// sent: values are fixed, bounded buckets. Every call is guarded because the
+// tracker is absent in local dev / offline shells.
+function track(name, value) {
+    if (typeof window.insights === 'function') {
+        window.insights(name, value);
+    }
+}
+
+let sessionStartTracked = false;
+let roundOpen = false;
+let roundAttempted = false;
+let roundAbandonedTracked = false;
+let lastComplexityBand = '';
+
+function difficultyBand() {
+    const difficulty = game.getDynamicDifficulty();
+    if (difficulty > 75) return 'expert';
+    if (difficulty > 50) return 'hard';
+    if (difficulty > 25) return 'medium';
+    return 'easy';
+}
+
+function streakBucket(streak) {
+    if (streak < 6) return '3_5';
+    if (streak < 10) return '6_9';
+    return 'ge10';
+}
+
+function beginRound() {
+    roundOpen = true;
+    roundAttempted = false;
+    roundAbandonedTracked = false;
+}
+
+function trackAbandonment() {
+    if (!roundOpen || roundAbandonedTracked) return;
+    roundAbandonedTracked = true;
+    roundOpen = false;
+    track('math:round_abandoned', roundAttempted ? 'attempted' : 'unanswered');
+}
+
 // Core Game Logic
 const game = {
     init() {
@@ -238,6 +281,9 @@ const game = {
         const messageEl = document.getElementById('message');
         const submitButton = document.getElementById('submit-answer');
         const correct = userAnswer === state.currentAnswer;
+        track('math:answer', correct ? 'correct' : 'wrong');
+        if (Number.isNaN(userAnswer)) track('math:answer_invalid', 'nan');
+        roundAttempted = true;
         
         // Update skill rating and performance history
         this.updateSkillRating(correct);
@@ -285,6 +331,11 @@ const game = {
             state.score += totalScore;
             state.correctCount += 1;
             state.attempts = 0; // Reset attempts
+            roundOpen = false;
+            track('math:round_end', 'solved');
+            if (state.streak > 0 && state.streak % GAME_LIMITS.STREAK_INTERVAL === 0) {
+                track('math:streak_milestone', streakBucket(state.streak));
+            }
             document.getElementById('score').textContent = state.score;
             
             messageEl.textContent = `🎉 Correct! ${state.streak > 2 ? `Streak bonus: +${streakBonus}!` : ''}`;
@@ -308,6 +359,8 @@ const game = {
                 messageEl.className = 'failure';
                 state.incorrectCount += 1; // Increment incorrect count when failed all attempts
                 state.attempts = 0;
+                roundOpen = false;
+                track('math:round_end', 'failed');
                 document.getElementById('next-question').classList.remove('hidden');
                 submitButton.classList.add('hidden');
             } else {
@@ -330,10 +383,12 @@ const game = {
             if (e.key === 'Enter' && !document.getElementById('submit-answer').disabled) this.checkAnswer();
         });
         document.getElementById('next-question').addEventListener('click', () => {
+            track('math:round_continue', 'after_fail');
             this.generateQuestion();
             document.getElementById('next-question').classList.add('hidden');
         });
         document.getElementById('back-to-menu').addEventListener('click', () => {
+            trackAbandonment();
             document.getElementById('game-screen').classList.add('hidden');
             document.getElementById('welcome-screen').classList.remove('hidden');
             ui.setGameActive(false);
@@ -343,6 +398,9 @@ const game = {
         });
         document.querySelectorAll('.toggle-color-theme').forEach(button => {
             button.addEventListener('click', ui.toggleColorTheme);
+        });
+        document.getElementById('difficulty').addEventListener('change', (e) => {
+            if (e.target.value) track('math:difficulty_set', e.target.value);
         });
         document.getElementById('toggle-stats').addEventListener('click', ui.toggleStats);
         document.getElementById('show-info').addEventListener('click', () => {
@@ -366,6 +424,13 @@ const game = {
         });
         document.querySelector('.version-overlay .info-close').addEventListener('click', () => {
             game.showOverlay('.version-overlay', false);
+        });
+
+        // Abandonment: a round was opened but never resolved. Emitted at most
+        // once per round (guard lives in trackAbandonment).
+        window.addEventListener('pagehide', trackAbandonment);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') trackAbandonment();
         });
     },
 
@@ -550,7 +615,12 @@ const game = {
         }
 
         state.lastQuestion = question;
-        state.currentAnswer = eval(question);
+        try {
+            state.currentAnswer = eval(question);
+        } catch (err) {
+            track('math:question_failed', 'eval');
+            throw err;
+        }
         document.getElementById('question').textContent = question;
         document.getElementById('answer').value = '';
         document.getElementById('message').textContent = '';
@@ -590,6 +660,14 @@ const game = {
 
         state.questionCounter++;
         document.getElementById('question-counter').textContent = state.questionCounter;
+
+        // A question is now on screen: a round is open until it resolves.
+        beginRound();
+        const band = difficultyBand();
+        if (band !== lastComplexityBand) {
+            lastComplexityBand = band;
+            track('math:complexity_band', band);
+        }
     }
 };
 
@@ -765,11 +843,18 @@ const handlers = {
 
     onStartGame() {
         const playerName = document.getElementById('player-name').value;
-        if (!playerName) return alert('Please enter a name!');
+        if (!playerName) {
+            track('math:start_blocked', 'no_name');
+            return alert('Please enter a name!');
+        }
         
         // Set initial game state
         state.playerName = playerName;
         state.level = parseInt(document.getElementById('difficulty').value) || 1;
+        if (!sessionStartTracked) {
+            sessionStartTracked = true;
+            track('math:session_start', String(state.level));
+        }
         
         // Update UI elements
         document.getElementById('user-name').textContent = state.playerName;
@@ -792,6 +877,7 @@ const handlers = {
     },
 
     onResetGame() {
+        track('math:session_reset', 'manual');
         localStorage.removeItem('mathGame');
         game.resetState();
         handlers.onGenerateName();
