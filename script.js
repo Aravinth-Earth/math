@@ -128,7 +128,7 @@ function trackAbandonment() {
     if (!roundOpen || roundAbandonedTracked) return;
     roundAbandonedTracked = true;
     roundOpen = false;
-    track('math:round_abandoned', roundAttempted ? 'attempted' : 'unanswered');
+    track('math:round_abandoned', `${state.level}:${roundAttempted ? 'attempted' : 'unanswered'}`);
 }
 
 // Core Game Logic
@@ -281,8 +281,9 @@ const game = {
         const messageEl = document.getElementById('message');
         const submitButton = document.getElementById('submit-answer');
         const correct = userAnswer === state.currentAnswer;
-        track('math:answer', correct ? 'correct' : 'wrong');
-        if (Number.isNaN(userAnswer)) track('math:answer_invalid', 'nan');
+        const answerAttempt = Math.min(3, state.attempts + 1);
+        track('math:answer', `${state.level}:${correct ? 'correct' : 'wrong'}:${answerAttempt}`);
+        if (Number.isNaN(userAnswer)) track('math:answer_invalid', `${state.level}:nan`);
         roundAttempted = true;
         
         // Update skill rating and performance history
@@ -332,7 +333,7 @@ const game = {
             state.correctCount += 1;
             state.attempts = 0; // Reset attempts
             roundOpen = false;
-            track('math:round_end', 'solved');
+            track('math:round_end', `${state.level}:solved`);
             if (state.streak > 0 && state.streak % GAME_LIMITS.STREAK_INTERVAL === 0) {
                 track('math:streak_milestone', streakBucket(state.streak));
             }
@@ -360,7 +361,7 @@ const game = {
                 state.incorrectCount += 1; // Increment incorrect count when failed all attempts
                 state.attempts = 0;
                 roundOpen = false;
-                track('math:round_end', 'failed');
+                track('math:round_end', `${state.level}:failed`);
                 document.getElementById('next-question').classList.remove('hidden');
                 submitButton.classList.add('hidden');
             } else {
@@ -618,7 +619,7 @@ const game = {
         try {
             state.currentAnswer = eval(question);
         } catch (err) {
-            track('math:question_failed', 'eval');
+            track('math:question_failed', `${state.level}:eval`);
             throw err;
         }
         document.getElementById('question').textContent = question;
